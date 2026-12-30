@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+
+    <!-- Nature Ninja homepage -->
+    <url>
+        <loc>https://natureninja.in/</loc>
+        <lastmod>2026-12-30</lastmod>
+    </url>
+
+    <!-- Privacy Policy -->
+    <url>
+        <loc>https://natureninja.in/privacy-policy.html</loc>
+        <lastmod>2026-12-30</lastmod>
+    </url>
+
+    <!-- Terms and Conditions -->
+    <url>
+        <loc>https://natureninja.in/terms-and-conditions.html</loc>
+        <lastmod>2026-12-30</lastmod>
+    </url>
+
+</urlset>
