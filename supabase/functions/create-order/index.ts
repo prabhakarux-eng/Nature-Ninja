@@ -13,6 +13,11 @@ const BOOKS: Record<string, { title: string; price: number }> = {
   "book-two": { title: "Oh! Where am I?", price: 799 },
 };
 const GIFT_WRAP_PRICE = 25;
+const TURNSTILE_HOSTNAMES = new Set([
+  "natureninja.in",
+  "www.natureninja.in",
+  "prabhakarux-eng.github.io",
+]);
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -24,18 +29,62 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed." }, 405);
 
   const origin = req.headers.get("origin") ?? "";
-  const allowedOrigins = new Set([
-    "https://natureninja.in",
-    "https://www.natureninja.in",
-    "http://localhost:5500",
-    "http://127.0.0.1:5500",
-  ]);
+ const allowedOrigins = new Set([
+  "https://natureninja.in",
+  "https://www.natureninja.in",
+  "https://prabhakarux-eng.github.io",
+  "http://localhost:5500",
+  "http://127.0.0.1:5500",
+]);
   if (origin && !allowedOrigins.has(origin)) {
     return json({ ok: false, error: "This website origin is not allowed." }, 403);
   }
 
   try {
     const body = await req.json();
+
+    // Verify the one-time Turnstile token on the server before accepting an order.
+    const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
+    const turnstileToken = typeof body.turnstile_token === "string" ? body.turnstile_token : "";
+    if (!turnstileSecret) {
+      console.error("Missing TURNSTILE_SECRET_KEY server environment variable.");
+      return json({ ok: false, error: "Security check is not configured. Please contact Nature Ninja." }, 500);
+    }
+    if (!turnstileToken) {
+      return json({ ok: false, error: "Please complete the security check and try again." }, 400);
+    }
+
+    const verificationForm = new FormData();
+    verificationForm.append("secret", turnstileSecret);
+    verificationForm.append("response", turnstileToken);
+    if (req.headers.get("cf-connecting-ip")) {
+      verificationForm.append("remoteip", req.headers.get("cf-connecting-ip")!);
+    }
+
+    const verificationResponse = await fetch(
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      { method: "POST", body: verificationForm },
+    );
+    if (!verificationResponse.ok) {
+      console.error("Cloudflare Turnstile verification endpoint returned:", verificationResponse.status);
+      return json({ ok: false, error: "Security check could not be verified. Please try again." }, 502);
+    }
+
+    const verification = await verificationResponse.json();
+    if (
+      verification.success !== true ||
+      verification.action !== "checkout" ||
+      !TURNSTILE_HOSTNAMES.has(verification.hostname)
+    ) {
+      console.warn("Turnstile verification rejected:", {
+        success: verification.success,
+        action: verification.action,
+        hostname: verification.hostname,
+        errorCodes: verification["error-codes"],
+      });
+      return json({ ok: false, error: "Security check failed or expired. Please complete it again." }, 400);
+    }
+
     const requiredStrings = [
       "order_reference", "full_name", "phone", "address_line1", "city", "state", "pincode",
     ];
