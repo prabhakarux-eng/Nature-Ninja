@@ -1,0 +1,4 @@
+[functions.create-order]
+# This endpoint is intentionally public for guest checkout.
+# The service-role key remains only in Supabase Function secrets.
+verify_jwt = false
