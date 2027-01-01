@@ -1,13 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const corsHeaders = {
-  // Add your exact production origin(s) here. CORS is not a substitute for security.
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
-
 const BOOKS: Record<string, { title: string; price: number }> = {
   "book-one": { title: "Is it red yet?", price: 799 },
   "book-two": { title: "Oh! Where am I?", price: 799 },
@@ -18,28 +10,43 @@ const TURNSTILE_HOSTNAMES = new Set([
   "www.natureninja.in",
   "prabhakarux-eng.github.io",
 ]);
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
-  });
-
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ ok: false, error: "Method not allowed." }, 405);
-
-  const origin = req.headers.get("origin") ?? "";
- const allowedOrigins = new Set([
+const ALLOWED_ORIGINS = new Set([
   "https://natureninja.in",
   "https://www.natureninja.in",
-  "http://natureninja.in",
-  "http://www.natureninja.in",
   "https://prabhakarux-eng.github.io",
-  "http://localhost:5500",
-  "http://127.0.0.1:5500",
 ]);
-  if (origin && !allowedOrigins.has(origin)) {
-    return json({ ok: false, error: "This website origin is not allowed." }, 403);
+
+function response(body: unknown, status = 200, origin = "") {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  });
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+  }
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin") ?? "";
+
+  if (origin && !ALLOWED_ORIGINS.has(origin)) {
+    return response({ ok: false, error: "This website origin is not allowed." }, 403);
+  }
+  if (req.method === "OPTIONS") {
+    return new Response("ok", {
+      headers: {
+        "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Origin": origin,
+        "Vary": "Origin",
+      },
+    });
+  }
+  if (req.method !== "POST") {
+    return response({ ok: false, error: "Method not allowed." }, 405, origin);
   }
 
   try {
@@ -50,26 +57,25 @@ Deno.serve(async (req: Request) => {
     const turnstileToken = typeof body.turnstile_token === "string" ? body.turnstile_token : "";
     if (!turnstileSecret) {
       console.error("Missing TURNSTILE_SECRET_KEY server environment variable.");
-      return json({ ok: false, error: "Security check is not configured. Please contact Nature Ninja." }, 500);
+      return response({ ok: false, error: "Security check is not configured. Please contact Nature Ninja." }, 500, origin);
     }
     if (!turnstileToken) {
-      return json({ ok: false, error: "Please complete the security check and try again." }, 400);
+      return response({ ok: false, error: "Please complete the security check and try again." }, 400, origin);
     }
 
     const verificationForm = new FormData();
     verificationForm.append("secret", turnstileSecret);
     verificationForm.append("response", turnstileToken);
-    if (req.headers.get("cf-connecting-ip")) {
-      verificationForm.append("remoteip", req.headers.get("cf-connecting-ip")!);
-    }
+    const clientIp = req.headers.get("cf-connecting-ip");
+    if (clientIp) verificationForm.append("remoteip", clientIp);
 
     const verificationResponse = await fetch(
       "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-      { method: "POST", body: verificationForm },
+      { method: "POST", body: verificationForm, signal: AbortSignal.timeout(10000) },
     );
     if (!verificationResponse.ok) {
       console.error("Cloudflare Turnstile verification endpoint returned:", verificationResponse.status);
-      return json({ ok: false, error: "Security check could not be verified. Please try again." }, 502);
+      return response({ ok: false, error: "Security check could not be verified. Please try again." }, 502, origin);
     }
 
     const verification = await verificationResponse.json();
@@ -84,7 +90,7 @@ Deno.serve(async (req: Request) => {
         hostname: verification.hostname,
         errorCodes: verification["error-codes"],
       });
-      return json({ ok: false, error: "Security check failed or expired. Please complete it again." }, 400);
+      return response({ ok: false, error: "Security check failed or expired. Please complete it again." }, 400, origin);
     }
 
     const requiredStrings = [
@@ -92,30 +98,32 @@ Deno.serve(async (req: Request) => {
     ];
     for (const key of requiredStrings) {
       if (typeof body[key] !== "string" || !body[key].trim()) {
-        return json({ ok: false, error: `Please provide ${key.replaceAll("_", " ")}.` }, 400);
+        return response({ ok: false, error: `Please provide ${key.replaceAll("_", " ")}.` }, 400, origin);
       }
     }
 
     const orderReference = body.order_reference.trim();
     if (!/^NN-\d{8}-[A-F0-9]{8}$/.test(orderReference)) {
-      return json({ ok: false, error: "Invalid order reference. Please try again." }, 400);
+      return response({ ok: false, error: "Invalid order reference. Please try again." }, 400, origin);
     }
     const phone = body.phone.replace(/\D/g, "");
     const pincode = body.pincode.trim();
-    if (!/^[6-9]\d{9}$/.test(phone)) return json({ ok: false, error: "Enter a valid 10-digit Indian mobile number." }, 400);
-    if (!/^[1-9]\d{5}$/.test(pincode)) return json({ ok: false, error: "Enter a valid 6-digit PIN code." }, 400);
+    if (!/^[6-9]\d{9}$/.test(phone)) return response({ ok: false, error: "Enter a valid 10-digit Indian mobile number." }, 400, origin);
+    if (!/^[1-9]\d{5}$/.test(pincode)) return response({ ok: false, error: "Enter a valid 6-digit PIN code." }, 400, origin);
     if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 10) {
-      return json({ ok: false, error: "Your cart is empty or contains invalid items." }, 400);
+      return response({ ok: false, error: "Your cart is empty or contains invalid items." }, 400, origin);
     }
 
     // Rebuild product names, prices and totals on the server. Never trust browser totals.
-    const cleanItems = [];
+    const cleanItems: Array<{
+      book_id: string; title: string; qty: number; unit_price: number; line_total: number;
+    }> = [];
     let subtotal = 0;
     for (const item of body.items) {
       const book = BOOKS[item?.book_id];
       const qty = Number(item?.qty);
       if (!book || !Number.isInteger(qty) || qty < 1 || qty > 20) {
-        return json({ ok: false, error: "One or more cart items are invalid." }, 400);
+        return response({ ok: false, error: "One or more cart items are invalid." }, 400, origin);
       }
       const lineTotal = book.price * qty;
       subtotal += lineTotal;
@@ -136,25 +144,27 @@ Deno.serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!supabaseUrl || !serviceRoleKey) {
       console.error("Missing Supabase server environment variables.");
-      return json({ ok: false, error: "Order service is not configured. Please contact Nature Ninja." }, 500);
+      return response({ ok: false, error: "Order service is not configured. Please contact Nature Ninja." }, 500, origin);
     }
 
     const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    // If the browser retries after a network timeout, return the existing order
-    // instead of creating a duplicate row for the same order reference.
+    // Idempotency: a network retry for the same reference returns the existing order.
     const { data: existing, error: lookupError } = await admin
       .from("orders")
       .select("id, order_reference")
       .eq("order_reference", orderReference)
       .maybeSingle();
+
     if (lookupError) {
       console.error("Order idempotency lookup failed:", lookupError);
-      return json({ ok: false, error: "We could not verify your order. Please try again." }, 500);
+      return response({ ok: false, error: "We could not verify your order. Please try again." }, 500, origin);
     }
-    if (existing) return json({ ok: true, id: existing.id, order_reference: existing.order_reference });
+    if (existing) {
+      return response({ ok: true, id: existing.id, order_reference: existing.order_reference }, 200, origin);
+    }
 
     const { data, error } = await admin
       .from("orders")
@@ -181,13 +191,27 @@ Deno.serve(async (req: Request) => {
 
     if (error) {
       console.error("Order insert failed:", error);
-      if (error.code === "23505") return json({ ok: false, error: "This order was already submitted. Please contact us if you need help." }, 409);
-      return json({ ok: false, error: "We could not save your order. Please try again." }, 500);
+      if (error.code === "23505") {
+        // A concurrent retry may have inserted the same reference after the lookup.
+        const { data: duplicate } = await admin
+          .from("orders")
+          .select("id, order_reference")
+          .eq("order_reference", orderReference)
+          .maybeSingle();
+        if (duplicate) {
+          return response({ ok: true, id: duplicate.id, order_reference: duplicate.order_reference }, 200, origin);
+        }
+        return response({ ok: false, error: "This order was already submitted. Please contact us if you need help." }, 409, origin);
+      }
+      return response({ ok: false, error: "We could not save your order. Please try again." }, 500, origin);
     }
 
-    return json({ ok: true, id: data.id, order_reference: data.order_reference });
+    return response({ ok: true, id: data.id, order_reference: data.order_reference }, 200, origin);
   } catch (error) {
     console.error("Unexpected create-order error:", error);
-    return json({ ok: false, error: "Something went wrong while saving your order." }, 500);
+    const message = error instanceof DOMException && error.name === "TimeoutError"
+      ? "The security verification timed out. Please complete the security check and try again."
+      : "Something went wrong while saving your order.";
+    return response({ ok: false, error: message }, 500, origin);
   }
 });
