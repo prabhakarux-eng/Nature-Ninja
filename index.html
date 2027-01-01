@@ -268,7 +268,7 @@ c.jsx("input",{name:h.name,type:"type"in h?h.type:"text",autoComplete:h.autoComp
 c.jsxs("div",{className:"drawer-foot",children:[
 c.jsxs("p",{className:"row total",children:[c.jsx("span",{children:"Total"}),c.jsx("span",{children:c.jsxs("span",{className:"money",children:["₹",or(e).total]})})]}),
 c.jsxs(c.Fragment,{children:[turnstileToken&&c.jsx("p",{className:"security-verified",role:"status",children:"✓ Security check complete"}),c.jsx("div",{className:"turnstile-widget",ref:widgetRef,style:{margin:"12px 0",minHeight:"65px",display:turnstileToken?"none":"block"}})]}),
-c.jsx("p",{role:"status","aria-live":"polite",children:i==="saving"?"Saving your order securely…":i==="failed"?err:"Complete the security check. Your details will be saved before WhatsApp opens."}),
+(i==="saving"||i==="failed")&&c.jsx("p",{role:"status","aria-live":"polite",children:i==="saving"?"Saving your order securely…":err}),
 i==="failed"?c.jsx("button",{ref:s,className:"btn btn-primary",onClick:f,children:"Try Again"}):c.jsx("button",{className:"btn btn-primary",onClick:f,disabled:i==="saving"||!turnstileToken,children:i==="saving"?"Saving…":"Continue to WhatsApp →"})
 ]})
 ]})
