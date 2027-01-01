@@ -195,76 +195,7 @@ Looking forward to connecting!`,jr={eyebrow:"Little Hands, Curious Minds",title:
 
 I clicked on Shipping & Returns on your website. I'd like to know how shipping and returns work for your storybooks.
 
-Thank you!`,lp=({items:e,onChange:t,onView:n})=>c.jsxs("section",{id:"stories",className:"wrap stories",children:[c.jsx(fn,{eyebrow:ti.eyebrow,title:ti.title}),c.jsx("p",{className:"lead",children:ti.text}),c.jsx("div",{className:"books",children:Vo.map(r=>c.jsx(qd,{book:r,qty:e[r.id]??0,onChange:t,onView:n},r.id))})]}),gc=e=>e.split(/(₹\d+)/).map((t,n)=>n%2?c.jsx("span",{className:"money",children:t},n):t),wc=[{name:"fullName",label:"Full name",autoComplete:"name",required:!0},{name:"phone",label:"Mobile number (10 digits)",autoComplete:"tel-national",required:!0,type:"tel",pattern:"[6-9][0-9]{9}"},{name:"email",label:"Email (optional)",autoComplete:"email",type:"email"},{name:"line1",label:"Flat, house no., building",autoComplete:"address-line1",required:!0},{name:"line2",label:"Street, area (optional)",autoComplete:"address-line2"},{name:"landmark",label:"Landmark (optional)",autoComplete:"off"},{name:"city",label:"City",autoComplete:"address-level2",required:!0},{name:"state",label:"State",autoComplete:"address-level1",required:!0},{name:"pincode",label:"PIN code",autoComplete:"postal-code",required:!0,pattern:"[1-9][0-9]{5}"}],ip=Object.fromEntries(wc.map(e=>[e.name,""])),_e={brand:"Nature Ninja",whatsappNumber:"918796013103",instagram:"https://www.instagram.com/natureninja.in",youtube:"https://youtube.com/@natureninjaclub",schoolFormUrl:"https://forms.gle/sKLhhp43PFGZzi2y5",storySessionFormUrl:"https://forms.gle/WNhWDDEz7hXQzqZt7",veggieLabFormUrl:"https://forms.gle/7RrRAwZzmH78Ufyc7",defaultTheme:"dark",defaultCta:"mustard",showThemePanel:!1,giftWrapPrice:25},bt=`https://wa.me/${_e.whatsappNumber}`;function or({items:e,giftWrap:t}){const n=Vo.filter(i=>e[i.id]>0).map(i=>({book:i,qty:e[i.id],total:i.price*e[i.id]})),r=n.reduce((i,o)=>i+o.total,0),l=t&&n.length?_e.giftWrapPrice:0;return{lines:n,subtotal:r,wrap:l,total:r+l,count:n.reduce((i,o)=>i+o.qty,0)}}function op(e){return[e.fullName,e.line1,e.line2,e.landmark&&`Landmark: ${e.landmark}`,`${e.city}, ${e.state} - ${e.pincode}`,`Phone: +91 ${e.phone}`].filter(Boolean).join(`
-`)}function makeOrderReference(){const d=new Date(),date=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("");const suffix=(globalThis.crypto&&crypto.randomUUID?crypto.randomUUID().replace(/-/g,"").slice(0,8):Math.random().toString(36).slice(2,10)).toUpperCase();return `NN-${date}-${suffix}`}function up(e,t,ref){const{lines:n,subtotal:r,wrap:l,total:i}=or(e);return`Hello Nature Ninja!\n\nI'd like to place an order for the following storybooks:\n\n📚 Order Details:\n\n${n.map((o,u)=>`${u+1}. ${o.book.title} – Qty ${o.qty} × ₹${o.book.price} = ₹${o.total}`).join(`\n`)}\n\nSubtotal: ₹${r}\nGift Wrapping: ${l?"Yes":"No"}\nGift Wrapping Charges: ₹${l}\nShipping: Included\nOrder Total: ₹${i}\n\nOrder Reference: ${ref}\n\nDelivery Address:\n${op(t)}\n\nPlease help me complete my order.\n\nThank you!`}const sp=(e,t,ref)=>`${bt}?text=${encodeURIComponent(up(e,t,ref))}`,
-kc="https://ruvqhudkkbwbamaefqov.supabase.co/functions/v1/create-order",
-ap="sb_publishable_W3Iov6QAqr9lJj_3Rj22Kw_Y68tfhja",
-cp=!kc.includes("YOUR_PROJECT_REF")&&!!ap&&!ap.includes("PASTE_" );async function fp(e,t,ref,turnstileToken){const{lines:n,subtotal:r,wrap:l,total:i}=or(e);if(!n.length)throw new Error("Your cart is empty.");const payload={turnstile_token:turnstileToken,order_reference:ref,full_name:t.fullName.trim(),phone:t.phone,email:t.email.trim()||null,address_line1:t.line1.trim(),address_line2:t.line2.trim()||null,landmark:t.landmark.trim()||null,city:t.city.trim(),state:t.state.trim(),pincode:t.pincode,items:n.map(u=>({book_id:u.book.id,title:u.book.title,qty:u.qty,unit_price:u.book.price,line_total:u.total})),subtotal:r,gift_wrap:l>0,gift_wrap_charge:l,total:i};const response=await fetch(kc,{method:"POST",signal:AbortSignal.timeout(15000),headers:{apikey:ap,Authorization:`Bearer ${ap}`,"Content-Type":"application/json"},body:JSON.stringify(payload)});let result={};try{result=await response.json()}catch{}if(!response.ok||!result.ok)throw new Error(result.error||`Order could not be saved (${response.status}).`);return result}function dp(e){let t=e.replace(/\D/g,"");return t.length>10&&(t=t.replace(/^(91|0)/,"")),t.slice(0,10)}function pp({cart:e,address:t,onChange:n,onBack:r}){
-const l=K.useRef(null),orderRef=K.useRef(null),widgetRef=K.useRef(null),widgetId=K.useRef(null),
-[i,o]=K.useState("editing"),[err,u]=K.useState(""),[turnstileToken,setTurnstileToken]=K.useState(""),s=K.useRef(null);
-K.useEffect(()=>{
-let timer=null,disposed=false;
-const mount=()=>{
-if(disposed||!window.turnstile||!widgetRef.current||widgetId.current!==null)return;
-try{
-widgetId.current=window.turnstile.render(widgetRef.current,{
-sitekey:"0x4AAAAAAHLFjRRuWoWhIV9X",
-action:"checkout",
-callback:token=>{setTurnstileToken(token);u("");},
-"expired-callback":()=>setTurnstileToken(""),
-"error-callback":()=>setTurnstileToken("")
-});
-}catch(error){console.error("Turnstile could not be rendered:",error);}
-};
-mount();
-if(!widgetId.current)timer=window.setInterval(mount,300);
-return()=>{disposed=true;if(timer)window.clearInterval(timer);if(widgetId.current!==null&&window.turnstile){try{window.turnstile.remove(widgetId.current)}catch{}widgetId.current=null;}};
-},[]);
-K.useEffect(()=>{var h;i==="failed"&&((h=s.current)==null||h.focus())},[i]);
-const f=async()=>{
-var h;
-if((h=l.current)!=null&&h.reportValidity()){
-if(!cp){o("failed"),u("Supabase is not configured yet. Complete the Supabase setup before accepting orders.");return}
-if(!turnstileToken){o("failed"),u("Please complete the security check before continuing.");return}
-o("saving"),u("");
-const ref=orderRef.current||(orderRef.current=makeOrderReference());
-let popup=null;
-try{
-popup=window.open("about:blank","_blank");
-const result=await fp(e,t,ref,turnstileToken);
-const destination=sp(e,t,result.order_reference||ref);
-if(popup&&!popup.closed){popup.location.href=destination}else{window.location.assign(destination)}
-o("saved");
-}catch(error){
-if(popup&&!popup.closed)popup.close();
-setTurnstileToken("");
-if(window.turnstile&&widgetId.current!==null){try{window.turnstile.reset(widgetId.current)}catch{}}
-o("failed"),u(error&&error.message?error.message:"We could not save your order. Please try again.")
-}
-}
-};
-return c.jsxs(c.Fragment,{children:[
-c.jsxs("div",{className:"drawer-body",children:[
-c.jsx("button",{className:"remove",onClick:r,disabled:i==="saving",children:"← Back to cart"}),
-c.jsx("form",{ref:l,className:"fields",onSubmit:h=>h.preventDefault(),children:wc.map(h=>c.jsxs("label",{children:[
-h.label,
-c.jsxs("span",{className:h.name==="phone"?"phone":void 0,children:[
-h.name==="phone"&&c.jsx("span",{className:"code",children:"+91"}),
-c.jsx("input",{name:h.name,type:"type"in h?h.type:"text",autoComplete:h.autoComplete,required:"required"in h,pattern:"pattern"in h?h.pattern:".*\\S.*",inputMode:h.name==="phone"?"numeric":void 0,maxLength:120,disabled:i==="saving",value:t[h.name],onChange:v=>{const m=v.target.value,k=h.name==="phone"?dp(m):m;n({...t,[h.name]:k}),o("editing"),u("")}})
-]})
-]},h.name))})
-]}),
-c.jsxs("div",{className:"drawer-foot",children:[
-c.jsxs("p",{className:"row total",children:[
-c.jsx("span",{children:"Total"}),
-c.jsx("span",{children:c.jsxs("span",{className:"money",children:["₹",or(e).total]})})
-]}),
-turnstileToken?c.jsx("p",{className:"security-verified",role:"status",children:"✓ Security check complete"}):c.jsx("div",{className:"turnstile-widget",ref:widgetRef,style:{margin:"12px 0",minHeight:"65px"}}),
-c.jsx("p",{role:"status","aria-live":"polite",children:i==="saving"?"Saving your order securely…":i==="saved"?"Order saved. WhatsApp is opening in a new tab.":i==="failed"?err:"Complete the security check. Your details will be saved before WhatsApp opens."}),
-i==="failed"?c.jsx("button",{ref:s,className:"btn btn-primary",onClick:f,children:"Try Again"}):c.jsx("button",{className:"btn btn-primary",onClick:f,disabled:i==="saving"||!turnstileToken,children:i==="saving"?"Saving…":"Continue to WhatsApp →"})
-]})
-]})
-}function hp({cart:e,setQty:t,setGiftWrap:n,open:r,onClose:l}){
+Thank you!`,lp=({items:e,onChange:t,onView:n})=>c.jsxs("section",{id:"stories",className:"wrap stories",children:[c.jsx(fn,{eyebrow:ti.eyebrow,title:ti.title}),c.jsx("p",{className:"lead",children:ti.text}),c.jsx("div",{className:"books",children:Vo.map(r=>c.jsx(qd,{book:r,qty:e[r.id]??0,onChange:t,onView:n},r.id))})]}),gc=e=>e.split(/(₹\d+)/).map((t,n)=>n%2?c.jsx("span",{className:"money",children:t},n):t),_e={brand:"Nature Ninja",whatsappNumber:"918796013103",instagram:"https://www.instagram.com/natureninja.in",youtube:"https://youtube.com/@natureninjaclub",schoolFormUrl:"https://forms.gle/sKLhhp43PFGZzi2y5",storySessionFormUrl:"https://forms.gle/WNhWDDEz7hXQzqZt7",veggieLabFormUrl:"https://forms.gle/7RrRAwZzmH78Ufyc7",defaultTheme:"dark",defaultCta:"mustard",showThemePanel:!1,giftWrapPrice:25},bt=`https://wa.me/${_e.whatsappNumber}`;function or({items:e,giftWrap:t}){const n=Vo.filter(i=>e[i.id]>0).map(i=>({book:i,qty:e[i.id],total:i.price*e[i.id]})),r=n.reduce((i,o)=>i+o.total,0),l=t&&n.length?_e.giftWrapPrice:0;return{lines:n,subtotal:r,wrap:l,total:r+l,count:n.reduce((i,o)=>i+o.qty,0)}}function hp({cart:e,setQty:t,setGiftWrap:n,open:r,onClose:l}){
 const i=K.useRef(null),h=K.useRef(null);
 K.useEffect(()=>{
 const w=i.current;
