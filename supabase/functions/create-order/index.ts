@@ -32,6 +32,8 @@ Deno.serve(async (req: Request) => {
  const allowedOrigins = new Set([
   "https://natureninja.in",
   "https://www.natureninja.in",
+  "http://natureninja.in",
+  "http://www.natureninja.in",
   "https://prabhakarux-eng.github.io",
   "http://localhost:5500",
   "http://127.0.0.1:5500",
